@@ -4,6 +4,14 @@
   "description": "Public keys and key pairs tagged with their algorithm, with hyperschema builders",
   "license": "Apache-2.0",
   "author": "Holepunch Inc",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/holepunchto/cryptotag.git"
+  },
+  "bugs": {
+    "url": "https://github.com/holepunchto/cryptotag/issues"
+  },
+  "homepage": "https://github.com/holepunchto/cryptotag",
   "type": "commonjs",
   "main": "index.js",
   "exports": {
