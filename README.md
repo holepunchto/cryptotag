@@ -29,19 +29,18 @@ schema.namespace('app').register({
 Hyperschema.toDisk(schema)
 ```
 
-Then use the tag to pick the algorithm
+Then pass the tagged keys around, the algorithm comes from the key
 
 ```js
-const { ALGORITHMS, signing, encryption } = require('cryptotag')
+const { ALGORITHMS, keyPair, sign, verify } = require('cryptotag')
 
-const alg = signing(ALGORITHMS.ed25519)
-const keyPair = alg.keyPair()
-const identity = { algorithm: keyPair.algorithm, publicKey: keyPair.publicKey }
+const pair = keyPair(ALGORITHMS.ed25519)
+const identity = { algorithm: pair.algorithm, publicKey: pair.publicKey }
 
-const signature = alg.sign(message, keyPair.secretKey)
+const signature = sign(message, pair)
 
 // later, knowing only the tagged key
-signing(identity.algorithm).verify(message, signature, identity.publicKey)
+verify(message, signature, identity)
 ```
 
 ## Schema
@@ -72,9 +71,29 @@ Seeds are not tagged. A seed is just bytes that an algorithm can turn into a key
 
 The values are the wire values and never change.
 
+#### `const keyPair = keyPair(algorithm, [seed])`
+
+Make a key pair for any algorithm, `{ algorithm, publicKey, secretKey }`. Random if no seed is passed, otherwise the seed must be the size the algorithm expects. Throws if the algorithm is unknown.
+
+#### `const signature = sign(message, keyPair)`
+
+Sign a message with a tagged key pair. Throws if its algorithm is unknown or not for signing.
+
+#### `const valid = verify(message, signature, key)`
+
+Verify a signature against a tagged key, `{ algorithm, publicKey }`. Returns `true` or `false`. Throws if its algorithm is unknown or not for signing.
+
+#### `const ciphertext = encrypt(message, key)`
+
+Encrypt a message to a tagged key, `{ algorithm, publicKey }`. Throws if its algorithm is unknown or not for encryption. Encryption is anonymous, anyone can encrypt to a public key and nothing identifies the sender.
+
+#### `const message = decrypt(ciphertext, keyPair)`
+
+Decrypt with a tagged key pair. Returns the message, or `null` if it was not encrypted to the key pair. Throws if its algorithm is unknown or not for encryption.
+
 #### `const alg = signing(algorithm)`
 
-Get a signing algorithm. Throws if the algorithm is unknown or not for signing.
+Get a signing algorithm, for when you need its sizes or have untagged keys. Throws if the algorithm is unknown or not for signing.
 
 - `alg.keyPair([seed])` - returns `{ algorithm, publicKey, secretKey }`, random if no seed is passed. The seed must be `alg.seedBytes` long
 - `alg.sign(message, secretKey)` - returns the signature
@@ -83,7 +102,7 @@ Get a signing algorithm. Throws if the algorithm is unknown or not for signing.
 
 #### `const alg = encryption(algorithm)`
 
-Get an encryption algorithm. Throws if the algorithm is unknown or not for encryption. Encryption is anonymous, anyone can encrypt to a public key and nothing identifies the sender.
+Get an encryption algorithm, for when you need its sizes or have untagged keys. Throws if the algorithm is unknown or not for encryption.
 
 - `alg.keyPair([seed])` - returns `{ algorithm, publicKey, secretKey }`, random if no seed is passed. The seed must be `alg.seedBytes` long
 - `alg.encrypt(message, publicKey)` - returns the ciphertext, `alg.overheadBytes` longer than the message
