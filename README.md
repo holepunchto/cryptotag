@@ -107,7 +107,7 @@ ciphertext = kem || box
 ```
 
 - `kem` is the 1120 byte ciphertext from `crypto_kem_xwing_enc`, which also gives a 32 byte shared secret
-- `ns` is the 32 byte `crypto_generichash` of the string `cryptotag/xwing`
+- `ns` is the 32 byte `crypto_generichash` of the string `crypto_kem_xwing_aead_xchacha20poly1305_ietf`
 - `derived` is the 56 byte `crypto_generichash` of `ns`, keyed with the shared secret
 - `key` is the first 32 bytes of `derived` and `nonce` is the last 24 bytes
 - `box` is `crypto_aead_xchacha20poly1305_ietf_encrypt` of the message with `key` and `nonce`, and `kem` as the additional data

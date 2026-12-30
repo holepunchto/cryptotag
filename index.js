@@ -68,8 +68,8 @@ const x25519 = {
 const XWING_KEYBYTES = sodium.crypto_aead_xchacha20poly1305_ietf_KEYBYTES
 const XWING_NONCEBYTES = sodium.crypto_aead_xchacha20poly1305_ietf_NPUBBYTES
 
-// crypto_generichash of the string 'cryptotag/xwing'
-const XWING_NS = b4a.from('8e99c8b318d1fe3fa429030afc7b1b51e416a34608a3b7c4b8d1c614f5c1b84e', 'hex')
+// crypto_generichash of the string 'crypto_kem_xwing_aead_xchacha20poly1305_ietf'
+const XWING_NS = b4a.from('6a0ea6acad79432d75407e56872c34b4591f2f3391fa4b3b16a39a702b6704dd', 'hex')
 
 // returns the key followed by the nonce
 function xwingDerive(sharedSecret) {
