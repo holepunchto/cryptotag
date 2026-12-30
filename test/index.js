@@ -2,12 +2,12 @@ const test = require('brittle')
 const b4a = require('b4a')
 const c = require('compact-encoding')
 const Hyperschema = require('hyperschema')
-const build = require('./build')
-const { ALGORITHMS, signing, encryption } = require('./')
-const vectors = require('./test/fixtures/vectors.json')
+const build = require('../build')
+const { ALGORITHMS, signing, encryption } = require('../')
+const vectors = require('./fixtures/vectors.json')
 
 // The module ships no spec of its own, so build one like an app would
-const schema = Hyperschema.from(__dirname + '/test/spec')
+const schema = Hyperschema.from(__dirname + '/spec')
 build.schema(schema)
 
 schema.namespace('app').register({
@@ -22,7 +22,7 @@ schema.namespace('other').register({
 
 Hyperschema.toDisk(schema)
 
-const { getEnum, getEncoding } = require('./test/spec')
+const { getEnum, getEncoding } = require('./spec')
 
 const PublicKey = getEncoding('@cryptotag/public-key')
 const SigningKey = getEncoding('@cryptotag/signing-key')
