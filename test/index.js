@@ -3,7 +3,8 @@ const b4a = require('b4a')
 const c = require('compact-encoding')
 const Hyperschema = require('hyperschema')
 const build = require('../build')
-const { ALGORITHMS, signing, encryption } = require('../')
+const cryptotag = require('../')
+const { ALGORITHMS, signing, encryption } = cryptotag
 const vectors = require('./fixtures/vectors.json')
 
 // The module ships no spec of its own, so build one like an app would
@@ -159,6 +160,46 @@ test('algorithms only resolve for their use', function (t) {
   t.exception(() => signing(ALGORITHMS.xwing), /Unsupported signing algorithm/)
   t.exception(() => signing(0), /Unsupported signing algorithm/)
   t.exception(() => encryption(99), /Unsupported encryption algorithm/)
+})
+
+test('top level api takes tagged keys', function (t) {
+  const seed = b4a.alloc(32, 1)
+  const message = b4a.from('hello')
+
+  for (const algorithm of Object.values(ALGORITHMS)) {
+    const keyPair = cryptotag.keyPair(algorithm, seed)
+
+    t.is(keyPair.algorithm, algorithm)
+    t.alike(cryptotag.keyPair(algorithm, seed), keyPair, 'deterministic')
+    t.unlike(cryptotag.keyPair(algorithm).publicKey, keyPair.publicKey, 'random without a seed')
+  }
+
+  const signer = cryptotag.keyPair(ALGORITHMS.ed25519, seed)
+  const identity = { algorithm: signer.algorithm, publicKey: signer.publicKey }
+  const signature = cryptotag.sign(message, signer)
+
+  t.alike(signature, signing(ALGORITHMS.ed25519).sign(message, signer.secretKey))
+  t.ok(cryptotag.verify(message, signature, identity))
+  t.ok(cryptotag.verify(message, signature, signer), 'a key pair is also a tagged key')
+  t.absent(cryptotag.verify(b4a.from('nope'), signature, identity))
+
+  for (const algorithm of [ALGORITHMS.x25519, ALGORITHMS.xwing]) {
+    const keyPair = cryptotag.keyPair(algorithm, seed)
+    const inbox = { algorithm, publicKey: keyPair.publicKey }
+    const ciphertext = cryptotag.encrypt(message, inbox)
+
+    t.alike(cryptotag.decrypt(ciphertext, keyPair), message)
+    t.alike(encryption(algorithm).decrypt(ciphertext, keyPair), message)
+    t.is(cryptotag.decrypt(ciphertext, cryptotag.keyPair(algorithm)), null, 'wrong key pair')
+
+    t.exception(() => cryptotag.sign(message, keyPair), /Unsupported signing algorithm/)
+    t.exception(() => cryptotag.verify(message, signature, inbox), /Unsupported signing algorithm/)
+  }
+
+  t.exception(() => cryptotag.encrypt(message, identity), /Unsupported encryption algorithm/)
+  t.exception(() => cryptotag.decrypt(message, signer), /Unsupported encryption algorithm/)
+  t.exception(() => cryptotag.keyPair(0), /Unsupported algorithm/)
+  t.exception(() => cryptotag.keyPair(4), /Unsupported algorithm/)
 })
 
 test('encodings', function (t) {

@@ -154,7 +154,41 @@ const xwing = {
 
 exports.ALGORITHMS = ALGORITHMS
 
-exports.signing = function signing(algorithm) {
+exports.signing = signing
+exports.encryption = encryption
+
+// The functions below take tagged keys, so the algorithm always comes from the
+// key it is used with
+
+exports.keyPair = function keyPair(algorithm, seed) {
+  switch (algorithm) {
+    case ALGORITHMS.ed25519:
+      return ed25519.keyPair(seed)
+    case ALGORITHMS.x25519:
+      return x25519.keyPair(seed)
+    case ALGORITHMS.xwing:
+      return xwing.keyPair(seed)
+  }
+  throw new Error('Unsupported algorithm: ' + algorithm)
+}
+
+exports.sign = function sign(message, keyPair) {
+  return signing(keyPair.algorithm).sign(message, keyPair.secretKey)
+}
+
+exports.verify = function verify(message, signature, key) {
+  return signing(key.algorithm).verify(message, signature, key.publicKey)
+}
+
+exports.encrypt = function encrypt(message, key) {
+  return encryption(key.algorithm).encrypt(message, key.publicKey)
+}
+
+exports.decrypt = function decrypt(ciphertext, keyPair) {
+  return encryption(keyPair.algorithm).decrypt(ciphertext, keyPair)
+}
+
+function signing(algorithm) {
   switch (algorithm) {
     case ALGORITHMS.ed25519:
       return ed25519
@@ -162,7 +196,7 @@ exports.signing = function signing(algorithm) {
   throw new Error('Unsupported signing algorithm: ' + algorithm)
 }
 
-exports.encryption = function encryption(algorithm) {
+function encryption(algorithm) {
   switch (algorithm) {
     case ALGORITHMS.x25519:
       return x25519
