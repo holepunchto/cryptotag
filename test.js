@@ -1,0 +1,187 @@
+const test = require('brittle')
+const b4a = require('b4a')
+const c = require('compact-encoding')
+const Hyperschema = require('hyperschema')
+const build = require('./build')
+const { ALGORITHMS, signing, encryption } = require('./')
+const vectors = require('./test/fixtures/vectors.json')
+
+// The module ships no spec of its own, so build one like an app would
+const schema = Hyperschema.from(__dirname + '/test/spec')
+build.schema(schema)
+
+schema.namespace('app').register({
+  name: 'key-pair',
+  fields: [{ name: 'name', type: 'string', required: true }]
+})
+
+schema.namespace('other').register({
+  name: 'user',
+  fields: [{ name: 'identity', type: '@cryptotag/signing-key', required: true }]
+})
+
+Hyperschema.toDisk(schema)
+
+const { getEnum, getEncoding } = require('./test/spec')
+
+const PublicKey = getEncoding('@cryptotag/public-key')
+const SigningKey = getEncoding('@cryptotag/signing-key')
+const EncryptionKey = getEncoding('@cryptotag/encryption-key')
+const KeyPair = getEncoding('@cryptotag/key-pair')
+const User = getEncoding('@other/user')
+
+test('enum values are stable', function (t) {
+  t.alike(ALGORITHMS, { ed25519: 1, x25519: 2, xwing: 3 })
+  t.alike(getEnum('@cryptotag/algorithm'), ALGORITHMS, 'matches the generated enum')
+})
+
+test('sign and verify', function (t) {
+  const seed = b4a.alloc(32, 1)
+  const alg = signing(ALGORITHMS.ed25519)
+
+  const keyPair = alg.keyPair(seed)
+  const key = { algorithm: alg.algorithm, publicKey: keyPair.publicKey }
+
+  t.alike(alg.keyPair(seed), keyPair, 'deterministic')
+  t.unlike(alg.keyPair().publicKey, keyPair.publicKey, 'random without a seed')
+
+  const message = b4a.from('hello')
+  const signature = alg.sign(message, keyPair.secretKey)
+
+  t.is(signature.byteLength, alg.signatureBytes)
+  t.ok(signing(key.algorithm).verify(message, signature, key.publicKey))
+  t.absent(alg.verify(b4a.from('nope'), signature, key.publicKey))
+  t.absent(alg.verify(message, signature.subarray(1), key.publicKey))
+  t.absent(alg.verify(message, signature, key.publicKey.subarray(1)))
+})
+
+test('encrypt and decrypt', function (t) {
+  const seed = b4a.alloc(32, 1)
+  const alg = encryption(ALGORITHMS.x25519)
+
+  const keyPair = alg.keyPair(seed)
+  const key = { algorithm: alg.algorithm, publicKey: keyPair.publicKey }
+
+  t.alike(alg.keyPair(seed), keyPair, 'deterministic')
+
+  const message = b4a.from('hello')
+  const ciphertext = encryption(key.algorithm).encrypt(message, key.publicKey)
+
+  t.is(ciphertext.byteLength, message.byteLength + alg.overheadBytes)
+  t.alike(alg.decrypt(ciphertext, keyPair), message)
+  t.is(alg.decrypt(ciphertext, alg.keyPair()), null)
+  t.is(alg.decrypt(ciphertext.subarray(0, 4), keyPair), null)
+})
+
+test('xwing encrypt and decrypt', function (t) {
+  const seed = b4a.alloc(32, 1)
+  const alg = encryption(ALGORITHMS.xwing)
+
+  const keyPair = alg.keyPair(seed)
+  const key = { algorithm: alg.algorithm, publicKey: keyPair.publicKey }
+
+  t.alike(alg.keyPair(seed), keyPair, 'deterministic')
+  t.is(key.publicKey.byteLength, alg.publicKeyBytes)
+
+  const message = b4a.from('hello')
+  const ciphertext = encryption(key.algorithm).encrypt(message, key.publicKey)
+
+  t.is(ciphertext.byteLength, message.byteLength + alg.overheadBytes)
+  t.alike(alg.decrypt(ciphertext, keyPair), message)
+  t.unlike(alg.encrypt(message, key.publicKey), ciphertext, 'randomised')
+  t.is(alg.decrypt(ciphertext, alg.keyPair()), null)
+  t.is(alg.decrypt(ciphertext.subarray(0, 4), keyPair), null)
+
+  const tampered = b4a.from(ciphertext)
+  tampered[0] ^= 1
+  t.is(alg.decrypt(tampered, keyPair), null, 'kem ciphertext is authenticated')
+
+  tampered[0] ^= 1
+  tampered[tampered.byteLength - 1] ^= 1
+  t.is(alg.decrypt(tampered, keyPair), null)
+
+  const empty = alg.encrypt(b4a.alloc(0), key.publicKey)
+  t.alike(alg.decrypt(empty, keyPair), b4a.alloc(0))
+
+  t.alike(c.decode(EncryptionKey, c.encode(EncryptionKey, key)), key)
+})
+
+test('key pairs are tagged and can be stored', function (t) {
+  const message = b4a.from('hello')
+
+  const signer = signing(ALGORITHMS.ed25519).keyPair()
+  const stored = c.decode(KeyPair, c.encode(KeyPair, signer))
+
+  t.is(signer.algorithm, ALGORITHMS.ed25519)
+  t.alike(stored, signer)
+
+  const alg = signing(stored.algorithm)
+  t.ok(alg.verify(message, alg.sign(message, stored.secretKey), stored.publicKey))
+
+  for (const algorithm of [ALGORITHMS.x25519, ALGORITHMS.xwing]) {
+    const enc = encryption(algorithm)
+    const keyPair = enc.keyPair()
+    const decoded = c.decode(KeyPair, c.encode(KeyPair, keyPair))
+
+    t.is(decoded.algorithm, algorithm, enc.name)
+    t.alike(enc.decrypt(enc.encrypt(message, keyPair.publicKey), decoded), message, enc.name)
+  }
+})
+
+// The ciphertext formats are frozen, these must keep decrypting forever
+test('known ciphertexts decrypt', function (t) {
+  const seed = b4a.from(vectors.seed, 'hex')
+  const message = b4a.from(vectors.message, 'hex')
+
+  for (const name of ['x25519', 'xwing']) {
+    const alg = encryption(ALGORITHMS[name])
+    const keyPair = alg.keyPair(seed)
+
+    t.alike(keyPair.publicKey, b4a.from(vectors[name].publicKey, 'hex'), name + ' key')
+    t.alike(alg.decrypt(b4a.from(vectors[name].ciphertext, 'hex'), keyPair), message, name)
+  }
+})
+
+test('seeds must be the size the algorithm expects', function (t) {
+  for (const alg of [
+    signing(ALGORITHMS.ed25519),
+    encryption(ALGORITHMS.x25519),
+    encryption(ALGORITHMS.xwing)
+  ]) {
+    t.is(alg.seedBytes, 32, alg.name)
+    t.exception(() => alg.keyPair(b4a.alloc(alg.seedBytes + 16)), alg.name)
+  }
+})
+
+test('algorithms only resolve for their use', function (t) {
+  t.exception(() => signing(ALGORITHMS.x25519), /Unsupported signing algorithm/)
+  t.exception(() => encryption(ALGORITHMS.ed25519), /Unsupported encryption algorithm/)
+  t.exception(() => signing(ALGORITHMS.xwing), /Unsupported signing algorithm/)
+  t.exception(() => signing(0), /Unsupported signing algorithm/)
+  t.exception(() => encryption(99), /Unsupported encryption algorithm/)
+})
+
+test('encodings', function (t) {
+  const key = { algorithm: ALGORITHMS.ed25519, publicKey: b4a.alloc(32, 2) }
+
+  const buf = c.encode(PublicKey, key)
+
+  t.is(buf.byteLength, 34, 'one byte algorithm, one byte length')
+  t.alike(c.decode(PublicKey, buf), key)
+  t.alike(c.encode(SigningKey, key), buf, 'same wire format')
+  t.alike(c.encode(EncryptionKey, key), buf, 'same wire format')
+  t.exception(
+    () => c.encode(PublicKey, { algorithm: 99, publicKey: key.publicKey }),
+    /Unknown enum/
+  )
+})
+
+test('builder registers the cryptotag namespace', function (t) {
+  t.is(schema.version, 1, 'rebuilding does not bump the version')
+  t.exception(() => build.schema(schema), /Namespace already exists/)
+
+  const user = { identity: { algorithm: ALGORITHMS.ed25519, publicKey: b4a.alloc(32, 4) } }
+
+  t.alike(c.decode(User, c.encode(User, user)), user, 'usable from an app struct')
+  t.ok(getEncoding('@app/key-pair'), 'does not clash with the app types')
+})

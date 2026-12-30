@@ -1,0 +1,37 @@
+{
+  "name": "cryptotag",
+  "version": "1.0.0",
+  "description": "Public keys and key pairs tagged with their algorithm, with hyperschema builders",
+  "license": "Apache-2.0",
+  "author": "Holepunch Inc",
+  "type": "commonjs",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./build": "./build.js",
+    "./package": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "build.js",
+    "algorithms.js"
+  ],
+  "scripts": {
+    "format": "prettier --write .",
+    "lint": "prettier --check .",
+    "test": "npm run test:bare && npm run test:node",
+    "test:bare": "brittle-bare test.js",
+    "test:node": "brittle-node test.js"
+  },
+  "dependencies": {
+    "b4a": "^1.8.0",
+    "sodium-native": "^5.3.0"
+  },
+  "devDependencies": {
+    "brittle": "^4.1.0",
+    "compact-encoding": "^3.8.0",
+    "hyperschema": "^1.27.0",
+    "prettier": "^3.6.2",
+    "prettier-config-holepunch": "^2.0.0"
+  }
+}
