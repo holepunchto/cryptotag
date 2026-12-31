@@ -1,7 +1,7 @@
 {
   "name": "cryptotag",
   "version": "1.2.0",
-  "description": "Public keys and key pairs tagged with their algorithm, with hyperschema builders",
+  "description": "Algorithm tagged keys and hashes for hyperschema",
   "license": "Apache-2.0",
   "author": "Holepunch Inc",
   "repository": {

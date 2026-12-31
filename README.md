@@ -1,6 +1,6 @@
 # cryptotag
 
-Public keys and key pairs tagged with their algorithm, as [hyperschema](https://github.com/holepunchto/hyperschema) types, and a way to get from the tag to the algorithm.
+Algorithm tagged keys and hashes for [hyperschema](https://github.com/holepunchto/hyperschema).
 
 ```
 npm install cryptotag
@@ -69,14 +69,17 @@ Seeds are not tagged. A seed is just bytes that an algorithm can turn into a key
 | `x25519`  | 2     | encryption | no  | 32         | 32         |
 | `xwing`   | 3     | encryption | yes | 1216       | 32         |
 | `mldsa44` | 4     | signing    | yes | 1312       | 2560       |
+| `blake2b` | 5     | hashing    | yes | -          | -          |
 
 The values are the wire values and never change.
 
 `mldsa44` is ML-DSA-44, its signatures are 2420 bytes and randomized, so signing the same message twice gives two different signatures. `ed25519` signatures are 64 bytes and deterministic.
 
+`blake2b` is unkeyed BLAKE2b with a 32 byte digest, libsodium's `crypto_generichash`. The digest size is part of the algorithm, a different size would be a new algorithm. It has no keys, so it cannot be used with the key types or `keyPair`.
+
 #### `const keyPair = keyPair(algorithm, [seed])`
 
-Make a key pair for any algorithm, `{ algorithm, publicKey, secretKey }`. Random if no seed is passed, otherwise the seed must be the size the algorithm expects. Throws if the algorithm is unknown.
+Make a key pair for any signing or encryption algorithm, `{ algorithm, publicKey, secretKey }`. Random if no seed is passed, otherwise the seed must be the size the algorithm expects. Throws if the algorithm is unknown or has no keys.
 
 #### `const signature = sign(message, keyPair)`
 
@@ -93,6 +96,10 @@ Encrypt a message to a tagged key, `{ algorithm, publicKey }`. Throws if its alg
 #### `const message = decrypt(ciphertext, keyPair)`
 
 Decrypt with a tagged key pair. Returns the message, or `null` if it was not encrypted to the key pair. Throws if its algorithm is unknown or not for encryption.
+
+#### `const digest = hash(algorithm, message)`
+
+Hash a message. Throws if the algorithm is unknown or not for hashing.
 
 #### `const alg = signing(algorithm)`
 
@@ -111,6 +118,13 @@ Get an encryption algorithm, for when you need its sizes or have untagged keys. 
 - `alg.encrypt(message, publicKey)` - returns the ciphertext, `alg.overheadBytes` longer than the message
 - `alg.decrypt(ciphertext, keyPair)` - returns the message, or `null` if it was not encrypted to the key pair
 - `alg.algorithm`, `alg.name`, `alg.seedBytes`, `alg.publicKeyBytes`, `alg.secretKeyBytes`, `alg.overheadBytes`
+
+#### `const alg = hashing(algorithm)`
+
+Get a hash algorithm. Throws if the algorithm is unknown or not for hashing.
+
+- `alg.hash(message)` - returns the digest, `alg.hashBytes` long
+- `alg.algorithm`, `alg.name`, `alg.hashBytes`
 
 ## Ciphertext formats
 

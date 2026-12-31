@@ -180,10 +180,26 @@ const xwing = {
   }
 }
 
+// Unkeyed BLAKE2b with a 32 byte digest. The size is part of the algorithm, a
+// different digest size would be a new algorithm.
+const BLAKE2B_BYTES = 32
+
+const blake2b = {
+  algorithm: ALGORITHMS.blake2b,
+  name: 'blake2b',
+  hashBytes: BLAKE2B_BYTES,
+  hash(message) {
+    const digest = b4a.allocUnsafe(BLAKE2B_BYTES)
+    sodium.crypto_generichash(digest, message)
+    return digest
+  }
+}
+
 exports.ALGORITHMS = ALGORITHMS
 
 exports.signing = signing
 exports.encryption = encryption
+exports.hashing = hashing
 
 // The functions below take tagged keys, so the algorithm always comes from the
 // key it is used with
@@ -218,6 +234,10 @@ exports.decrypt = function decrypt(ciphertext, keyPair) {
   return encryption(keyPair.algorithm).decrypt(ciphertext, keyPair)
 }
 
+exports.hash = function hash(algorithm, message) {
+  return hashing(algorithm).hash(message)
+}
+
 function signing(algorithm) {
   switch (algorithm) {
     case ALGORITHMS.ed25519:
@@ -236,4 +256,12 @@ function encryption(algorithm) {
       return xwing
   }
   throw new Error('Unsupported encryption algorithm: ' + algorithm)
+}
+
+function hashing(algorithm) {
+  switch (algorithm) {
+    case ALGORITHMS.blake2b:
+      return blake2b
+  }
+  throw new Error('Unsupported hashing algorithm: ' + algorithm)
 }
