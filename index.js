@@ -28,6 +28,34 @@ const ed25519 = {
   }
 }
 
+// Post quantum signatures (ML-DSA-44, FIPS 204). Signing is randomized, so
+// signing the same message twice gives two different signatures.
+const mldsa44 = {
+  algorithm: ALGORITHMS.mldsa44,
+  name: 'mldsa44',
+  seedBytes: sodium.crypto_pqsign_mldsa44_SEEDBYTES,
+  publicKeyBytes: sodium.crypto_pqsign_mldsa44_PUBLICKEYBYTES,
+  secretKeyBytes: sodium.crypto_pqsign_mldsa44_SECRETKEYBYTES,
+  signatureBytes: sodium.crypto_pqsign_mldsa44_BYTES,
+  keyPair(seed) {
+    const publicKey = b4a.alloc(sodium.crypto_pqsign_mldsa44_PUBLICKEYBYTES)
+    const secretKey = b4a.alloc(sodium.crypto_pqsign_mldsa44_SECRETKEYBYTES)
+    if (seed) sodium.crypto_pqsign_mldsa44_seed_keypair(publicKey, secretKey, seed)
+    else sodium.crypto_pqsign_mldsa44_keypair(publicKey, secretKey)
+    return { algorithm: ALGORITHMS.mldsa44, publicKey, secretKey }
+  },
+  sign(message, secretKey) {
+    const signature = b4a.allocUnsafe(sodium.crypto_pqsign_mldsa44_BYTES)
+    sodium.crypto_pqsign_mldsa44_detached(signature, message, secretKey)
+    return signature
+  },
+  verify(message, signature, publicKey) {
+    if (signature.byteLength !== sodium.crypto_pqsign_mldsa44_BYTES) return false
+    if (publicKey.byteLength !== sodium.crypto_pqsign_mldsa44_PUBLICKEYBYTES) return false
+    return sodium.crypto_pqsign_mldsa44_verify_detached(signature, message, publicKey)
+  }
+}
+
 // Anonymous public key encryption using libsodium sealed boxes
 const x25519 = {
   algorithm: ALGORITHMS.x25519,
@@ -168,6 +196,8 @@ exports.keyPair = function keyPair(algorithm, seed) {
       return x25519.keyPair(seed)
     case ALGORITHMS.xwing:
       return xwing.keyPair(seed)
+    case ALGORITHMS.mldsa44:
+      return mldsa44.keyPair(seed)
   }
   throw new Error('Unsupported algorithm: ' + algorithm)
 }
@@ -192,6 +222,8 @@ function signing(algorithm) {
   switch (algorithm) {
     case ALGORITHMS.ed25519:
       return ed25519
+    case ALGORITHMS.mldsa44:
+      return mldsa44
   }
   throw new Error('Unsupported signing algorithm: ' + algorithm)
 }

@@ -63,13 +63,16 @@ Seeds are not tagged. A seed is just bytes that an algorithm can turn into a key
 
 #### `ALGORITHMS`
 
-| Name      | Value | Use        | Public key | Secret key |
-| --------- | ----- | ---------- | ---------- | ---------- |
-| `ed25519` | 1     | signing    | 32         | 64         |
-| `x25519`  | 2     | encryption | 32         | 32         |
-| `xwing`   | 3     | encryption | 1216       | 32         |
+| Name      | Value | Use        | PQ  | Public key | Secret key |
+| --------- | ----- | ---------- | --- | ---------- | ---------- |
+| `ed25519` | 1     | signing    | no  | 32         | 64         |
+| `x25519`  | 2     | encryption | no  | 32         | 32         |
+| `xwing`   | 3     | encryption | yes | 1216       | 32         |
+| `mldsa44` | 4     | signing    | yes | 1312       | 2560       |
 
 The values are the wire values and never change.
+
+`mldsa44` is ML-DSA-44, its signatures are 2420 bytes and randomized, so signing the same message twice gives two different signatures. `ed25519` signatures are 64 bytes and deterministic.
 
 #### `const keyPair = keyPair(algorithm, [seed])`
 

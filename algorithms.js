@@ -4,5 +4,6 @@
 module.exports = {
   ed25519: 1,
   x25519: 2,
-  xwing: 3
+  xwing: 3,
+  mldsa44: 4
 }
