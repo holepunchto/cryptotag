@@ -14,6 +14,7 @@ exports.schema = function schema(hyperschema) {
   ns.register({
     name: 'algorithm',
     offset: 1,
+    strict: true,
     enum: names
   })
 
